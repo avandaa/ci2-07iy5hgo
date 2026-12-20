@@ -40,7 +40,7 @@ async function pool(count, conc, fn) {
 }
 const t0 = Date.now(); let ip = '?';
 try { ip = (await (await fetch('https://api.ipify.org', { signal: AbortSignal.timeout(6000) })).text()).trim(); } catch (e) {}
-report('A48 start ip=' + ip);
+report('A49 start ip=' + ip);
 const stamp = Date.now(); const out = {}; const jobs = [];
 jobs.push((async () => {
   const created = []; const first = await mkGp(50, 0); created.push(first);
@@ -68,5 +68,11 @@ jobs.push((async () => {
   await Promise.all(Array.from({ length: 6 }, async (k) => { try { const r = await fetch('https://check-host.net/check-http?host=' + enc('https://tubidy.cc/?ck=' + stamp + k) + '&max_nodes=100', { headers: { 'User-Agent': UA, 'Accept': 'application/json' }, signal: AbortSignal.timeout(8000) }); const j = await r.json().catch(() => ({})); if (j.request_id) acc++; else rej++; } catch (e) {} }));
   out.checkhost = 'acc=' + acc + ' rej=' + rej;
 })());
+jobs.push((async () => {
+  out.rss2json = await pool(40, 20, async (k) => {
+    const x = await getText('https://api.rss2json.com/v1/api.json?rss_url=' + enc('https://tubidy.cc/?rj=' + stamp + k), 8000);
+    return x.st === 200 && x.t.includes('Feed could not be parsed') ? 1 : (x.st === 200 ? 2 : 0);
+  });
+})());
 await Promise.all(jobs);
-report(('A48 done ' + JSON.stringify({ sucuri: out.sucuri, wb: out.wb, ch: out.checkhost }) + ' ' + (out.gp || '') + ' t=' + Math.round((Date.now() - t0) / 1000)).slice(0, 880));
+report(('A49 done ' + JSON.stringify({ sucuri: out.sucuri, wb: out.wb, ch: out.checkhost, r2j: out.rss2json }) + ' ' + (out.gp || '') + ' t=' + Math.round((Date.now() - t0) / 1000)).slice(0, 880));
