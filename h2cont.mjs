@@ -25,4 +25,6 @@ function open() {
   s.on('data', () => {});
 }
 for (let i = 0; i < nconn; i++) open();
+
+setInterval(() => { console.log('h2cont progress sent=' + (typeof sent!=='undefined'?sent:0) + ' resets=' + (typeof resets!=='undefined'?resets:0) + ' frames=' + (typeof frames!=='undefined'?frames:0) + ' conns=' + (typeof conns!=='undefined'?conns:0)); }, 4000);
 setTimeout(() => { console.log('h2cont conns=' + conns + ' frames=' + frames); process.exit(0); }, dur * 1000 + 800);
