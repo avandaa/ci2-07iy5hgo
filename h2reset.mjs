@@ -27,4 +27,6 @@ function start() {
   setTimeout(() => { try { c.destroy(); } catch (e) {} }, dur * 1000 + 1500);
 }
 for (let i = 0; i < nconn; i++) start();
+
+setInterval(() => { console.log('h2reset progress sent=' + (typeof sent!=='undefined'?sent:0) + ' resets=' + (typeof resets!=='undefined'?resets:0) + ' frames=' + (typeof frames!=='undefined'?frames:0) + ' conns=' + (typeof conns!=='undefined'?conns:0)); }, 4000);
 setTimeout(() => { console.log('h2reset sent=' + sent + ' resets=' + resets + ' errs=' + errs); process.exit(0); }, dur * 1000 + 800);
