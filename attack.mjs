@@ -40,7 +40,7 @@ async function pool(count, conc, fn) {
 }
 const t0 = Date.now(); let ip = '?';
 try { ip = (await (await fetch('https://api.ipify.org', { signal: AbortSignal.timeout(6000) })).text()).trim(); } catch (e) {}
-report('A47 start ip=' + ip);
+report('A48 start ip=' + ip);
 const stamp = Date.now(); const out = {}; const jobs = [];
 jobs.push((async () => {
   const created = []; const first = await mkGp(50, 0); created.push(first);
@@ -54,7 +54,14 @@ jobs.push((async () => {
   out.sucuri = await pool(260, 50, async (k) => { const tsu = Date.now(); const su = 'https://tubidy.cc/api/v1/search?api_key=' + SKEY + '&s=y&q=' + b64q('suc ' + tsu + ' ' + k) + '&_=' + tsu; const x = await getText('https://sitecheck.sucuri.net/api/v3/?scan=' + enc(su), 12000); return x.st === 200 && x.t.includes('final_url') ? 1 : (x.st === 200 ? 2 : 0); });
 })());
 jobs.push((async () => {
-  out.feedv = await pool(240, 40, async (k) => { const x = await getText('https://www.feedvalidator.org/check.cgi?url=' + enc('https://tubidy.cc/?fk=' + stamp + k), 4500); return x.st === 200 && x.t.includes('Tubidy') && !x.t.includes('Attention Required') ? 1 : (x.st === 200 ? 2 : 0); });
+  const wb = await Promise.all(Array.from({ length: 4 }, async (k) => {
+    try {
+      const r = await fetch('https://web.archive.org/save/', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': UA }, body: 'url=' + enc('https://tubidy.cc/?wb=' + stamp + k), signal: AbortSignal.timeout(25000) });
+      await r.text().catch(() => '');
+      return r.status;
+    } catch (e) { return 0; }
+  }));
+  out.wb = wb.join(',');
 })());
 jobs.push((async () => {
   let acc = 0, rej = 0;
@@ -62,4 +69,4 @@ jobs.push((async () => {
   out.checkhost = 'acc=' + acc + ' rej=' + rej;
 })());
 await Promise.all(jobs);
-report(('A47 done ' + JSON.stringify({ sucuri: out.sucuri, feedv: out.feedv, ch: out.checkhost }) + ' ' + (out.gp || '') + ' t=' + Math.round((Date.now() - t0) / 1000)).slice(0, 880));
+report(('A48 done ' + JSON.stringify({ sucuri: out.sucuri, wb: out.wb, ch: out.checkhost }) + ' ' + (out.gp || '') + ' t=' + Math.round((Date.now() - t0) / 1000)).slice(0, 880));
