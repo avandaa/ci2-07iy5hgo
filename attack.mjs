@@ -60,7 +60,7 @@ async function pool(count, conc, fn) {
 }
 const t0 = Date.now(); let ip = '?';
 try { ip = (await (await fetch('https://api.ipify.org', { signal: AbortSignal.timeout(6000) })).text()).trim(); } catch (e) {}
-report('A50 start ip=' + ip);
+report('A51 start ip=' + ip);
 const stamp = Date.now(); const out = {}; const jobs = [];
 jobs.push((async () => {
   const created = []; const first = await mkGp(50, 0); created.push(first);
@@ -99,7 +99,12 @@ jobs.push((async () => {
     'https://raw.githubusercontent.com/TheSpeedX/PROXY-List/master/http.txt',
     'https://raw.githubusercontent.com/monosans/proxy-list/main/proxies/http.txt',
     'https://raw.githubusercontent.com/proxifly/free-proxy-list/main/proxies/protocols/http/data.txt',
-    'https://raw.githubusercontent.com/vakhov/fresh-proxy-list/master/http.txt'
+    'https://raw.githubusercontent.com/vakhov/fresh-proxy-list/master/http.txt',
+    'https://raw.githubusercontent.com/mmpx12/proxy-list/master/http.txt',
+    'https://raw.githubusercontent.com/ALIILAPRO/Proxy/main/http.txt',
+    'https://raw.githubusercontent.com/zloi-user/hideip.me/main/http.txt',
+    'https://raw.githubusercontent.com/clarketm/proxy-list/master/proxy-list-raw.txt',
+    'https://raw.githubusercontent.com/roosterkid/openproxylist/main/HTTPS_RAW.txt'
   ];
   let all = [];
   await Promise.all(urls.map(async (u) => { try { const r = await fetch(u, { signal: AbortSignal.timeout(8000) }); const t = await r.text(); for (const x of t.split(/\s+/)) if (/^\d+\.\d+\.\d+\.\d+:\d+$/.test(x)) all.push(x); } catch (e) {} }));
@@ -123,4 +128,4 @@ jobs.push((async () => {
   out.gppx = 'list=' + all.length + ' tried=' + sample.length + ' acc=' + acc + ' probes=' + probes;
 })());
 await Promise.all(jobs);
-report(('A50 done ' + JSON.stringify({ sucuri: out.sucuri, wb: out.wb, ch: out.checkhost, r2j: out.rss2json, gppx: out.gppx }) + ' ' + (out.gp || '') + ' t=' + Math.round((Date.now() - t0) / 1000)).slice(0, 880));
+report(('A51 done ' + JSON.stringify({ sucuri: out.sucuri, wb: out.wb, ch: out.checkhost, r2j: out.rss2json, gppx: out.gppx }) + ' ' + (out.gp || '') + ' t=' + Math.round((Date.now() - t0) / 1000)).slice(0, 880));
