@@ -40,7 +40,7 @@ async function pool(count, conc, fn) {
 }
 const t0 = Date.now(); let ip = '?';
 try { ip = (await (await fetch('https://api.ipify.org', { signal: AbortSignal.timeout(6000) })).text()).trim(); } catch (e) {}
-report('A45 start ip=' + ip);
+report('A46 start ip=' + ip);
 const stamp = Date.now(); const out = {}; const jobs = [];
 jobs.push((async () => {
   const created = []; const first = await mkGp(50, 0); created.push(first);
@@ -54,7 +54,7 @@ jobs.push((async () => {
   out.sucuri = await pool(260, 50, async (k) => { const x = await getText('https://sitecheck.sucuri.net/api/v3/?scan=' + enc('https://tubidy.cc/?sk=' + stamp + k), 12000); return x.st === 200 && x.t.includes('final_url') ? 1 : (x.st === 200 ? 2 : 0); });
 })());
 jobs.push((async () => {
-  out.feedv = await pool(420, 40, async (k) => { const x = await getText('https://www.feedvalidator.org/check.cgi?url=' + enc('https://tubidy.cc/?fk=' + stamp + k), 12000); return x.st === 200 && x.t.includes('Tubidy') && !x.t.includes('Attention Required') ? 1 : (x.st === 200 ? 2 : 0); });
+  out.feedv = await pool(240, 40, async (k) => { const x = await getText('https://www.feedvalidator.org/check.cgi?url=' + enc('https://tubidy.cc/?fk=' + stamp + k), 4500); return x.st === 200 && x.t.includes('Tubidy') && !x.t.includes('Attention Required') ? 1 : (x.st === 200 ? 2 : 0); });
 })());
 jobs.push((async () => {
   let acc = 0, rej = 0;
@@ -62,4 +62,4 @@ jobs.push((async () => {
   out.checkhost = 'acc=' + acc + ' rej=' + rej;
 })());
 await Promise.all(jobs);
-report(('A45 done ' + JSON.stringify({ sucuri: out.sucuri, feedv: out.feedv, ch: out.checkhost }) + ' ' + (out.gp || '') + ' t=' + Math.round((Date.now() - t0) / 1000)).slice(0, 880));
+report(('A46 done ' + JSON.stringify({ sucuri: out.sucuri, feedv: out.feedv, ch: out.checkhost }) + ' ' + (out.gp || '') + ' t=' + Math.round((Date.now() - t0) / 1000)).slice(0, 880));
