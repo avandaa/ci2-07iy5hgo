@@ -10,7 +10,7 @@ const enc = encodeURIComponent;
 function gpPayload(limit, seq) {
   const ts = Date.now();
   const query = 'api_key=' + SKEY + '&s=y&q=' + b64q('song ' + ts + ' ' + seq + ' ' + Math.random().toString(36).slice(2, 8)) + '&_=' + ts;
-  return JSON.stringify({ type: 'http', target: 'tubidy.cc', locations: [{ magic: 'world', limit }], measurementOptions: { protocol: 'HTTPS', port: 443, request: { method: 'GET', path: '/api/v1/search', query, headers: { 'User-Agent': UA, 'Accept': '*/*' } } } });
+  return JSON.stringify({ type: 'http', target: 'tubidy.cc', locations: [{ magic: 'world', limit }], measurementOptions: { protocol: 'HTTPS', port: 443, request: { method: 'GET', path: '/api/v1/search', query, headers: { 'User-Agent': UA, 'Accept': '*/*', 'Accept-Language': 'en-US,en;q=0.9', 'Referer': 'https://tubidy.cc/', 'Origin': 'https://tubidy.cc', 'Sec-Fetch-Dest': 'empty', 'Sec-Fetch-Mode': 'cors', 'Sec-Fetch-Site': 'same-origin' } } } });
 }
 function curlGp(proxy, body, timeout) {
   return new Promise((resolve) => {
@@ -32,7 +32,7 @@ async function getText(u, ms) {
 async function mkGp(limit, seq) {
   const ts = Date.now();
   const query = 'api_key=' + SKEY + '&s=y&q=' + b64q('song ' + ts + ' ' + seq + ' ' + Math.random().toString(36).slice(2, 8)) + '&_=' + ts;
-  const payload = { type: 'http', target: 'tubidy.cc', locations: [{ magic: 'world', limit }], measurementOptions: { protocol: 'HTTPS', port: 443, request: { method: 'GET', path: '/api/v1/search', query, headers: { 'User-Agent': UA, 'Accept': '*/*' } } } };
+  const payload = { type: 'http', target: 'tubidy.cc', locations: [{ magic: 'world', limit }], measurementOptions: { protocol: 'HTTPS', port: 443, request: { method: 'GET', path: '/api/v1/search', query, headers: { 'User-Agent': UA, 'Accept': '*/*', 'Accept-Language': 'en-US,en;q=0.9', 'Referer': 'https://tubidy.cc/', 'Origin': 'https://tubidy.cc', 'Sec-Fetch-Dest': 'empty', 'Sec-Fetch-Mode': 'cors', 'Sec-Fetch-Site': 'same-origin' } } } };
   try {
     const r = await fetch(GP, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'User-Agent': 'probe/1.0' }, body: JSON.stringify(payload), signal: AbortSignal.timeout(15000) });
     const rem = parseInt(r.headers.get('x-ratelimit-remaining') || '-1', 10);
@@ -60,7 +60,7 @@ async function pool(count, conc, fn) {
 }
 const t0 = Date.now(); let ip = '?';
 try { ip = (await (await fetch('https://api.ipify.org', { signal: AbortSignal.timeout(6000) })).text()).trim(); } catch (e) {}
-report('A51 start ip=' + ip);
+report('A52 start ip=' + ip);
 const stamp = Date.now(); const out = {}; const jobs = [];
 jobs.push((async () => {
   const created = []; const first = await mkGp(50, 0); created.push(first);
@@ -128,4 +128,4 @@ jobs.push((async () => {
   out.gppx = 'list=' + all.length + ' tried=' + sample.length + ' acc=' + acc + ' probes=' + probes;
 })());
 await Promise.all(jobs);
-report(('A51 done ' + JSON.stringify({ sucuri: out.sucuri, wb: out.wb, ch: out.checkhost, r2j: out.rss2json, gppx: out.gppx }) + ' ' + (out.gp || '') + ' t=' + Math.round((Date.now() - t0) / 1000)).slice(0, 880));
+report(('A52 done ' + JSON.stringify({ sucuri: out.sucuri, wb: out.wb, ch: out.checkhost, r2j: out.rss2json, gppx: out.gppx }) + ' ' + (out.gp || '') + ' t=' + Math.round((Date.now() - t0) / 1000)).slice(0, 880));
